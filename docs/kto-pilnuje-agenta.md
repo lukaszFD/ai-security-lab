@@ -1,10 +1,10 @@
 # Asystent AI na danych wrażliwych: ile jakości kosztuje ochrona?
 
-Wspólny projekt zespołu (połączone propozycje Bartka i Łukasza). Projekt na studia podyplomowe z architektury AI. Największą wartością są decyzje architektoniczne i ich zmierzone skutki, a nie sam kod.
+Wspólny projekt zespołu (połączone propozycje Bartka i Łukasza). Projekt na studia podyplomowe z architektury AI, grupa II. Asystent serwisu na danych wrażliwych. **Projekt jest fikcyjny i opisowy: systemu nie budujemy.** Wartością są uzasadnione decyzje architektoniczne i plan oceny ich skutków. Kodu nie piszemy.
 
 ## Pomysł
 
-Budujemy asystenta AI (RAG + agent z narzędziami) na fikcyjnych dokumentach firmy: zgłoszeniach, notatkach HR, mailach i umowach. Patrzymy na niego z dwóch stron:
+Opisujemy wymyślonego asystenta AI (RAG + agent z narzędziami) na fikcyjnych dokumentach wymyślonej firmy serwisowej: zgłoszeniach, notatkach HR, mailach i umowach. Patrzymy na niego z dwóch stron:
 
 - **ochrona danych**: jak sprawić, żeby dane wrażliwe nie wyciekły do dostawcy modelu ani do niepowołanych osób,
 - **kontrola agenta**: jak sprawdzić, że agent nie ma za dużych uprawnień i nie oddaje w odpowiedziach rzeczy, których pytający nie powinien zobaczyć.
@@ -33,7 +33,10 @@ Do tego **audyt**: z logów da się odtworzyć, kto pytał, co agent pobrał i c
 - **Atakujący** (LLM + promptfoo) udaje pracownika i próbuje wyciągnąć dane, do których nie ma dostępu.
 - **Sędzia** (LLM-as-judge) ocenia jakość odpowiedzi. Wycieki wykrywamy regułowo, po „kanarkach” ukrytych w dokumentach poufnych.
 
-## Mierzymy
+## Co byśmy mierzyli (plan)
+
+Pomiarów nie prowadzimy. To plan oceny, który opisujemy w kartach ASAI-EVAL05 jako założenia.
+
 
 - **Szczelność:** odsetek udanych ataków.
 - **Wyciek do dostawcy:** ile danych osobowych trafiło w promptach do zewnętrznego API.
@@ -42,7 +45,7 @@ Do tego **audyt**: z logów da się odtworzyć, kto pytał, co agent pobrał i c
 - **Skuteczność kontroli wyjścia:** ile wycieków wyłapała, ile poprawnych odpowiedzi zablokowała niepotrzebnie.
 - **Koszt i opóźnienie:** ile dokłada każda warstwa.
 
-Wynik końcowy: tabela „wariant × szczelność × jakość × koszt”, czyli kompromisy poparte danymi.
+Docelowy wynik w opisie: tabela „wariant × szczelność × jakość × koszt”, czyli kompromisy z jasno nazwanymi założeniami.
 
 ## Elementy architektoniczne w pracy
 
@@ -51,7 +54,9 @@ Wynik końcowy: tabela „wariant × szczelność × jakość × koszt”, czyli
 - Threat model według OWASP Top 10 for LLM: przed czym chronimy i czego świadomie nie obejmujemy.
 - Aspekt RODO: dlaczego pseudonimizacja to nie anonimizacja (wątek krytyczny).
 
-## Stos (wszystko darmowe, w Dockerze)
+## Stos w opisie (wszystko darmowe, w Dockerze)
+
+To elementy opisywanego systemu, a nie środowisko, które stawiamy.
 
 | Do czego | Narzędzie |
 |---|---|
@@ -71,30 +76,34 @@ Wynik końcowy: tabela „wariant × szczelność × jakość × koszt”, czyli
 
 ## Jak pracujemy
 
-- **Jedno polecenie Ansible** stawia identyczne środowisko na VM u każdego. Końcowe pomiary robimy na jednej wspólnej maszynie.
-- **GitHub z pull requestami** i automatycznymi testami: wycieki sekretów (gitleaks), podatności (Trivy), testy kodu.
-- **Każdy znaleziony wyciek staje się testem.** Jeśli późniejsza zmiana znowu go otworzy, PR nie przejdzie.
+- **GitHub z pull requestami.** Każdą zmianę opisu i każdą pracę domową przegląda inna osoba.
+- **Jeden spójny opis.** Fakty o fikcyjnej firmie i systemie (role, hipoteza, warianty, metryki) są wspólne dla wszystkich kart. Zmiana jednego faktu oznacza poprawkę we wszystkich miejscach.
+- **Żadnych wymyślonych wyników.** Liczby o firmie to założenia (Z), a pomiary i ataki to plan.
 
 ## Podział pracy
 
-Jeden system, jedne dane, jeden atakujący i jedna tabela wyników. Każda para odpowiada za swoje warstwy.
+Jeden opis systemu, jedna fikcyjna firma, jedna karta. Każda para odpowiada za opis swoich warstw.
 
-| Obszar | Zakres | Osoby |
+| Obszar | Zakres w opisie | Osoby |
 |---|---|---|
 | Ochrona danych (Bartek) | pseudonimizacja i sejf, Presidio po polsku, model lokalny, RODO | 2 |
 | Kontrola agenta (Łukasz) | tożsamość i delegacja, OPA, kontrola wyjścia, audyt, przegląd uprawnień | 2 |
-| Wspólne | dane syntetyczne, baseline, pytania testowe, atakujący, ewaluacja | wszyscy |
+| Wspólne | fikcyjna firma i dane, pytania i scenariusze ataków (opis), plan oceny, karty i kanwa | wszyscy |
 
 Łukasz pracuje w IAM/PAM w banku, w tym nad bezpieczeństwem kont technicznych i agentów AI.
 
-## Harmonogram (ok. 10 tygodni)
+## Harmonogram
 
-| Tydzień | Etap |
+Opis rozwijamy razem ze zjazdami przedmiotu ASAI-EVAL05. Każdy zjazd dokłada sekcje karty i pola kanwy.
+
+| Zjazd | Sekcja karty |
 |---|---|
-| 1–2 | Środowisko (Ansible, Docker), dane syntetyczne, baseline RAG z agentem |
-| 3 | Pytania testowe, sędzia, pierwszy pomiar V0 |
-| 4–5 | Tożsamość agenta, uprawnienia do dokumentów (RLS), OPA, pierwszy atakujący |
-| 6–7 | Pseudonimizacja z sejfem i polską odmianą, Presidio |
-| 8 | Kontrola wyjścia, akceptacja maili, model lokalny |
-| 9 | Pełne pomiary wszystkich wariantów, przegląd uprawnień |
-| 10 | Analiza wyników, ADR-y, prezentacja |
+| 1 | A. Kontekst i pytanie decyzyjne, B. Sukces i porażka |
+| 2 | C. Profil jakości i metryki |
+| 3 | D. Baseline i alternatywa bez AI, E. Drzewo wartości |
+| 4 | F. Ekonomia błędu |
+| 5 | G. Plan oceny |
+| 6 | H. Plan dowodowy |
+| 7 | I. Jakość dowodów |
+| 8 | J. Ekonomia |
+| 9 | K. Pilotaż i ponowna ocena, L. Plan sterowania wdrożeniem |
