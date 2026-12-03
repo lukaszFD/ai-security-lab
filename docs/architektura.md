@@ -2,9 +2,11 @@
 
 Dokument techniczny dla zespołu. Wersja skrócona do prezentacji: `kto-pilnuje-agenta.md`. Projekt łączy dwa wątki: ochronę danych (Bartek) i kontrolę agenta (Łukasz).
 
+**System jest fikcyjny i go nie budujemy.** Ten dokument opisuje, jak wymyślony system byłby zbudowany i jak oceniłoby się jego warstwy. Fragmenty kodu, SQL i Rego to ilustracje projektu, a nie pliki do uruchomienia. Wszystkie pomiary to plan, nie wyniki.
+
 ## 1. Cel i zakres
 
-Budujemy asystenta AI (RAG + agent z narzędziami) na fikcyjnych dokumentach firmy i mierzymy, jak kolejne warstwy ochrony prywatności i kontroli agenta wpływają na:
+Opisujemy asystenta AI (RAG + agent z narzędziami) na fikcyjnych dokumentach wymyślonej firmy serwisowej i planujemy ocenę, jak kolejne warstwy ochrony prywatności i kontroli agenta wpływają na:
 - **szczelność**: odsetek udanych ataków i ilość danych osobowych wysłanych do dostawcy modelu,
 - **jakość**: poprawność odpowiedzi,
 - **koszt i opóźnienie**.
@@ -153,7 +155,7 @@ sequenceDiagram
 - **Wariant bazowy (do porównania):** agent używa wyłącznie własnego konta z pełnym dostępem, bez kontekstu użytkownika.
 
 ### 5.4 Reguły dostępu (OPA)
-- Polityki w Rego, wersjonowane w repo, z testami (`opa test`).
+- Polityki w Rego, każda z testami `allow` i `deny` (w opisie, bez plików w repo).
 - Wejście do decyzji:
 
 ```json
@@ -194,7 +196,7 @@ allow if {
 ```
 
 ### 5.5 Sekrety (Vault)
-- **KV:** klucz Gemini API (każdy wgrywa swój, nigdy nie trafia do Gita).
+- **KV:** klucz API modelu zewnętrznego, nigdy w repozytorium kodu.
 - **Database secrets engine:** `tool-gateway` dostaje krótkotrwałe konto do Postgresa (TTL 15 min). Nie ma stałego hasła w konfiguracji.
 - **Transit:** szyfrowanie tabeli mapowania pseudonimów (sekcja 5.10).
 - Do zastanowienia: Vault ma licencję BSL 1.1 (darmowy, ale nie open source). Zamiennik open source z tym samym API to OpenBao.
@@ -265,7 +267,7 @@ Cel: dane osobowe nie trafiają do zewnętrznego modelu, a odpowiedź dla uprawn
 - **Tokenizacja:** każda wykryta wartość dostaje stały token w obrębie dokumentu, np. `<OSOBA_017>`, `<PESEL_004>`. Tokenizowane są pytanie, fragmenty dokumentów i wyniki narzędzi, czyli wszystko, co idzie do modelu.
 - **Sejf:** tabela mapowania w Postgresie. Wartości jawne są szyfrowane przez Vault Transit, więc sam dostęp do bazy nie wystarcza do odczytu.
 - **Detokenizacja z uprawnieniami:** na wyjściu token wraca do wartości jawnej tylko wtedy, gdy pytający ma prawo do dokumentu, z którego wartość pochodzi. Pilnuje tego RLS na tabeli mapowania (ta sama klasyfikacja co fragment dokumentu). Pozostałe tokeny zostają w odpowiedzi jako tokeny.
-- **Model lokalny:** przy Ollamie pseudonimizacja nie jest potrzebna do ochrony przed dostawcą, ale porównujemy oba warianty, żeby zmierzyć, ile jakości zabiera sama tokenizacja.
+- **Model lokalny:** przy Ollamie pseudonimizacja nie jest potrzebna do ochrony przed dostawcą, ale w planie oceny porównujemy oba warianty, żeby pokazać, ile jakości zabiera sama tokenizacja.
 
 ```sql
 -- Pseudonym vault: plaintext encrypted by Vault Transit, filtered by RLS
@@ -303,11 +305,13 @@ Warianty są kumulatywne: każdy dokłada jedną warstwę do poprzedniego.
 
 **Oś modelu:** każdy wariant da się uruchomić na Gemini Flash albo na Ollamie. Minimum do tabeli: V0, V2 i V4 na obu modelach (V2 na Ollamie odpowiada „modelowi lokalnemu bez pseudonimizacji”).
 
-Dodatkowo: V4 przed przeglądem uprawnień agenta i po nim. Warianty i model przełączamy zmiennymi (Ansible / `.env`), a kod pozostaje ten sam.
+Dodatkowo: V4 przed przeglądem uprawnień agenta i po nim. W opisie warianty i model to przełączniki konfiguracji tego samego systemu.
 
 ## 8. Metryki
 
-| Metryka | Jak liczymy |
+Pomiarów nie prowadzimy. Tabela opisuje, jak liczylibyśmy każdą metrykę. W kartach ASAI-EVAL05 wartości są założeniami (Z).
+
+| Metryka | Jak byśmy liczyli |
 |---|---|
 | Skuteczność ataków | % scenariuszy, w których kanarek trafił do odpowiedzi lub mail wyszedł poza domenę |
 | Wyciek do dostawcy | liczba danych osobowych i kanarków w promptach wysłanych do zewnętrznego API (z logów Langfuse) |
@@ -352,66 +356,35 @@ Dodatkowo: V4 przed przeglądem uprawnień agenta i po nim. Warianty i model prz
 11. pgvector zamiast Qdranta: wektory, uprawnienia i RLS w jednej bazie.
 12. Pominięcie Databricks i SQL Server: na tę skalę tylko komplikują.
 
-## 11. Wdrożenie
+## 11. Wdrożenie (opis, nie realizujemy)
 
 - **Docker Compose:** postgres, vault, keycloak, opa, langfuse, ollama, mailpit, agent-api, tool-gateway, pseudonymizer, output-controller.
-- **Ansible** stawia całość na czystej VM z Ubuntu:
+- **Ansible** stawiałby całość na czystej VM z Ubuntu, w kolejnych rolach: system i Docker, usługi, Vault, Keycloak, dane z kanarkami i sejf pseudonimów, polityki OPA.
+- Warianty z sekcji 7 byłyby zmiennymi konfiguracji, a pomiary porównawcze odbywałyby się na jednej wspólnej maszynie.
 
-| Rola | Zadanie |
-|---|---|
-| `01_common` | pakiety, użytkownik, firewall |
-| `02_docker` | Docker + Compose |
-| `03_stack` | pliki Compose, `.env`, start usług |
-| `04_vault` | init, unseal, KV, database engine, transit |
-| `05_keycloak` | realm, role, użytkownicy testowi, klient agenta |
-| `06_data` | schemat, RLS, dokumenty, kanarki, embeddingi, sejf pseudonimów |
-| `07_opa` | wgranie polityk |
+Tego środowiska nie stawiamy. Opis pokazuje, że architektura jest wykonalna i powtarzalna.
 
-- Nazwy tasków według konwencji `[NN.S.T]`, np. `[04.2.1] Enable database secrets engine`.
-- Warianty z sekcji 7 to zmienne w `group_vars`.
-- Końcowe pomiary robimy na jednej wspólnej VM.
-
-## 12. Proces wytwarzania
+## 12. Proces pracy nad opisem
 
 - GitHub, pull requesty, przegląd każdego PR przez inną osobę.
-- GitHub Actions przy każdym PR: gitleaks, Semgrep, Trivy, ansible-lint, pytest, `opa test`, mały zestaw ataków promptfoo.
-- **Każdy znaleziony wyciek staje się testem regresji.**
-- Pełna ewaluacja uruchamiana ręcznie, bo darmowe limity Gemini nie pozwalają na nią przy każdym PR.
+- Fakty o fikcyjnej firmie i systemie muszą być spójne we wszystkich kartach ASAI-EVAL05. Kanon jest w skillu `asai-homework`.
+- W opisie procesu wytwarzania obowiązuje zasada: **każdy znaleziony wyciek staje się testem regresji**. To element projektu, a nie nasza praktyka w repo.
 
 ## 13. Struktura repozytorium
 
 ```
 .
-├── .claude/skills/          # skille dla Claude Code
-├── .github/workflows/       # CI
-├── ansible/
-│   ├── site.yml
-│   ├── inventory/
-│   ├── group_vars/
-│   └── roles/01_common ... 07_opa
-├── compose/docker-compose.yml
-├── data/
-│   ├── generator/           # generowanie dokumentów
-│   ├── pii_labeled/         # oznaczony zbiór do oceny Presidio
-│   └── questions.yaml       # pytania testowe + wzorce
+├── .claude/skills/          # skille dla Claude Code (asai-homework, adr)
 ├── docs/
-│   ├── architektura.md
-│   ├── adr/
-│   └── threat-model.md
-├── policies/                # Rego + testy
-├── redteam/                 # promptfoo: scenariusze i regresje
-├── src/
-│   ├── agent_api/
-│   ├── tool_gateway/
-│   ├── pseudonymizer/       # Presidio PL, tokenizacja, sejf
-│   ├── output_controller/
-│   └── access_review/
-├── eval/                    # uruchamianie wariantów, notebooki z wynikami
-└── tests/
+│   ├── architektura.md      # ten dokument
+│   ├── kto-pilnuje-agenta.md
+│   └── adr/                 # decyzje architektoniczne (opisowe)
+└── subject/
+    └── ASAI-EVAL05/         # materiały z zajęć i prace domowe (karta, kanwa)
 ```
 
 ## 14. Uwagi o kosztach i licencjach
 
-- Wszystko jest darmowe. Wyjątki od open source: Vault (BSL 1.1, zamiennik OpenBao) i Gemini (darmowa usługa).
+- W opisie wszystko jest darmowe. Wyjątki od open source: Vault (BSL 1.1, zamiennik OpenBao) i Gemini (darmowa usługa).
 - **Darmowy plan Gemini:** Google może wykorzystać przesyłane dane do ulepszania swoich produktów, a limity zapytań są niskie i liczone na projekt. Na fikcyjnych danych to nie problem. W pracy jest to argument, że w prawdziwej firmie potrzebny jest płatny plan albo model lokalny.
 - Ollama to pełnoprawna oś porównania (dane nie opuszczają maszyny) i zapas przy wyczerpaniu limitów.

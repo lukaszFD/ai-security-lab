@@ -1,20 +1,22 @@
 ---
 name: adr
-description: Write or update an Architecture Decision Record in docs/adr. Use when the team makes or changes an architectural decision, or asks for an ADR.
+description: Write or update an Architecture Decision Record in docs/adr for our fictional (not built) system. Use when the team makes or changes a design decision in the project description, or asks for an ADR.
 ---
 
-# ADR: zapis decyzji architektonicznej
+# ADR: decyzja w opisie fikcyjnego systemu
+
+System jest fikcyjny i go nie budujemy. ADR opisuje decyzję projektową i jej uzasadnienie, a nie zmianę w kodzie. Skutki to przewidywania albo plan pomiaru, nigdy wyniki.
 
 ## Kiedy
-- Zespół podjął decyzję, która wpływa na architekturę (wybór narzędzia, miejsce kontroli, model danych).
-- Ktoś prosi o ADR albo pyta „dlaczego zrobiliśmy X”.
+- Zespół ustalił coś, co zmienia opis architektury (miejsce kontroli, wybór narzędzia, model danych, model zewnętrzny czy lokalny).
+- Ktoś prosi o ADR albo pyta „dlaczego w projekcie jest X”.
 
 ## Kroki
 1. Przeczytaj `docs/architektura.md` (sekcja 10 zawiera listę planowanych ADR-ów) i istniejące pliki w `docs/adr/`.
 2. Nadaj kolejny numer: `docs/adr/NNNN-krotki-tytul.md` (np. `0003-filtrowanie-przed-wyszukiwaniem.md`).
-3. Wypełnij szablon poniżej. Maksymalnie około 1 strony.
+3. Wypełnij szablon poniżej. Maksymalnie około jednej strony.
 4. Jeśli decyzja zastępuje wcześniejszą, zmień w starej status na `Zastąpiona przez NNNN`.
-5. Jeśli decyzja zmienia architekturę, zaktualizuj też `docs/architektura.md`.
+5. Jeśli decyzja zmienia opis systemu, zaktualizuj też `docs/architektura.md`. Jeśli dotyka kart ASAI-EVAL05, sprawdź spójność z kanonem w skillu `asai-homework`.
 
 ## Szablon
 
@@ -38,10 +40,10 @@ Co wybieramy, jednym zdaniem.
 ## Konsekwencje
 - Pozytywne: ...
 - Negatywne / koszty: ...
-- Jak zmierzymy skutek (odwołanie do metryk z architektury, jeśli dotyczy).
+- Jak sprawdzilibyśmy skutek: metryka i metoda (np. M2 lub M4 z karty, sekcja C). Bez wymyślonych wyników.
 ```
 
 ## Zasady
 - Pisz po polsku, prosto. Bez marketingu.
 - Każda decyzja musi mieć co najmniej jedną konsekwencję negatywną. Decyzja bez kosztów to sygnał, że analiza była płytka.
-- Odwołuj się do mierzalnych skutków (szczelność, jakość, koszt, opóźnienie), gdy to możliwe.
+- Przewidywane skutki oznaczaj jako założenia [Z]. Nie podawaj liczb jako zmierzonych.
